@@ -1,0 +1,52 @@
+# Saves every game's play count into plays.json once a day, so a count Abacus loses comes back
+# (BC, 2026-12-15). See .github/plays_backup.py. A failed run means a play page stopped loading
+# /plays.js: the run log names the game.
+name: Play count backup
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # every day at 3:17 AM Central (9:17 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: plays-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the counts and check the play pages
+        id: read
+        continue-on-error: true
+        run: python3 .github/plays_backup.py
+
+      - name: Save plays.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- plays.json; then echo "plays.json has no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plays.json
+          git commit -m "Play count backup $(date -u +%Y-%m-%d)"
+          for i in 1 2 3; do
+            if git pull --rebase -q && git push -q; then
+              gh api -X POST "repos/${{ github.repository }}/pages/builds" > /dev/null || true
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+      - name: Every play page loads the play count
+        if: steps.read.outcome == 'failure'
+        run: |
+          echo "A play page does not load /plays.js, or the backup could not run. The step above names it."
+          exit 1

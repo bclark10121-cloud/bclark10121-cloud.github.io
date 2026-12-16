@@ -1,0 +1,27 @@
+{
+ "note": "Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus count, or base + last + live when Abacus lost the count since this backup. Never edit by hand.",
+ "games": {
+  "pebble-rain": {"base": 0, "last": 0},
+  "boost-yard": {"base": 0, "last": 0},
+  "sundown-row": {"base": 0, "last": 1},
+  "split-level": {"base": 0, "last": 3},
+  "sunset-static": {"base": 0, "last": 2},
+  "keeper-of-the-hollow": {"base": 0, "last": 4},
+  "saffron-drift": {"base": 0, "last": 0},
+  "the-scenic-route": {"base": 0, "last": 0},
+  "pocket-horde": {"base": 0, "last": 3},
+  "sinkhole-story": {"base": 0, "last": 0},
+  "grave-odds": {"base": 0, "last": 11},
+  "bastion-road": {"base": 0, "last": 0},
+  "marble-rush": {"base": 0, "last": 3},
+  "updraft-aces": {"base": 0, "last": 0},
+  "brickhop": {"base": 0, "last": 0},
+  "tiny-tailwind": {"base": 0, "last": 0},
+  "home-by-dusk": {"base": 0, "last": 0},
+  "tiny-titans-football": {"base": 0, "last": 0},
+  "lo-fi-league": {"base": 0, "last": 1},
+  "pixel-hollow": {"base": 0, "last": 0},
+  "by-lanterns-glow": {"base": 0, "last": 0}
+ },
+ "missing_tag": []
+}

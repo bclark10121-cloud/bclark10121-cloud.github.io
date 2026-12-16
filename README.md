@@ -18,14 +18,16 @@ To feature another game, move its card text into the Featured block and put the 
 
 ## Play counts
 
-Every card shows how many times the game has been played, after the Updated stamp: `· 1,234 plays` (BC, 2026-11-21). Each game page shows the same count under its version line.
+Every card shows how many times the game has been played in the browser, ever, after the Updated stamp: `· 1,234 plays` (BC, 2026-11-21). Each game page shows the same count under its version line. Releases never reset it.
 
-- One play is one tap on the game page's Play in your browser button. The game itself sends nothing, so G6.13 still holds for every game build. Android plays and direct links to a game's `play/` folder do not count.
-- `plays.js` at the root of this site does all of it. Every game page loads it with `<script src="/plays.js" defer></script>`, so a fix here reaches every game at once.
-- The counts live at Abacus (`https://abacus.jasoncameron.dev`), a free counting service with no account. Namespace `bc-game-shelf`, one key per game repo, such as `bc-game-shelf/lo-fi-league`. A key stays alive while it is read at least once every 6 months.
+- One play is one opening of the browser game (BC, 2026-12-15). The play page (`play/`, or `3d/` for Keeper of the Hollow) loads `plays.js`, so a play counts from the game page, a bookmark, a direct link or an installed web app. A reload in the same tab within 30 minutes is the same play. The Play in your browser button no longer counts on its own. Android plays do not count: the APK sends nothing (G6.13).
+- `plays.js` at the root of this site does all of it. Every game page and every play page loads it with `<script src="/plays.js" defer></script>`, so a fix here reaches every game at once.
+- The live counts are kept at Abacus (`https://abacus.jasoncameron.dev`), a free counting service with no account. Namespace `bc-game-shelf`, one key per game repo, such as `bc-game-shelf/lo-fi-league`. A key stays alive while it is read at least once every 6 months.
+- `plays.json` is the backup. The GitHub job `.github/workflows/plays-backup.yml` runs `.github/plays_backup.py` every day at 3:17 AM Central. It saves each game's live count as `last`, and moves a count Abacus lost into `base`. The total shown is `base` plus the live count, so a lost count comes back. Never edit `plays.json` by hand. Run the job by hand from the Actions tab (Play count backup, Run workflow).
+- The same job opens every game page, follows Play in your browser and checks the play page loads `/plays.js`. When one does not, the run fails, GitHub emails the owner and the log names the game: its plays are not being counted until its play page loads the script again.
 - No count on a `?test` page, in an automated browser or in a browser left out with `?plays=off` (open `https://bclark10121-cloud.github.io/?plays=off` once, and `?plays=on` to undo it).
-- If Abacus is down, the counts hide and the rest of the page works as before.
-- A new game needs nothing extra: its card gets a count from its `data-repo`, and its page gets the script from `build_page.py` (kit 1.26.0).
+- If Abacus is down, the cards show the saved total from `plays.json` and the rest of the page works as before.
+- A new game needs nothing extra: its card gets a count from its `data-repo`, its game page gets the script from `build_page.py` (kit 1.26.0) and its play page from `html/head_include` in its Web export preset (kit 1.31.0, `build_html.py` for a plain HTML game). The backup picks up the new card by itself.
 
 ## Order of the list
 

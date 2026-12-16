@@ -1,23 +1,32 @@
-/* Play counts for The Game Shelf and every game page.
+/* Play counts for The Game Shelf, every game page and every browser game.
    BC, 2026-11-21: show how many times each game has been played, for everyone, on the
-   Game Shelf cards and on each game page. One play is one tap on the game page's
-   "Play in your browser" button (G6.13 note, G1.10, G1.13). The game itself sends nothing.
+   Game Shelf cards and on each game page (G1.10, G1.13).
+   BC, 2026-12-15: count every play in the browser, and keep the total for good.
+   - One play is one opening of the browser game: its play page loads this script
+     (html/head_include in the game's Web export preset, or build_html.py for a plain HTML
+     game). A reload in the same tab within 30 minutes is the same play. Opening the
+     game from a bookmark, a direct link or an installed web app counts too. The game
+     page's Play in your browser button no longer counts by itself. Android plays do
+     not count: the APK sends nothing (G6.13).
+   - The live count lives at Abacus (abacus.jasoncameron.dev), a free counting service
+     with no account. Namespace bc-game-shelf, one key per game repo. A play sends the
+     game's repo name and nothing else: no name, no account, no cookie and no player ID.
+   - A daily GitHub job (.github/workflows/plays-backup.yml) saves every count into
+     /plays.json. The total shown is the saved count plus the live one, so a count Abacus
+     loses comes back, and the saved total shows while Abacus is down.
 
-   The count lives at Abacus (abacus.jasoncameron.dev), a free counting service with no
-   account. Namespace bc-game-shelf, one key per game repo. The tap sends the game's repo
-   name and nothing else: no name, no account, no cookie and no player ID.
-
-   No count is added:
+   No play is counted:
    - on a ?test page (G7.8) or in an automated browser,
    - in a browser where BC turned his own plays off. Open
      https://bclark10121-cloud.github.io/?plays=off once to leave this browser out,
-     and ?plays=on to count it again.
-   If Abacus is down or busy, the count stays hidden and nothing else changes. */
+     and ?plays=on to count it again. */
 (() => {
   "use strict";
   const API = "https://abacus.jasoncameron.dev";
   const NS = "bc-game-shelf";
-  const CACHE_MS = 60 * 1000;   // Abacus allows 30 requests per 10 s per visitor. The shelf asks 15
+  const SAVED = "/plays.json";
+  const CACHE_MS = 60 * 1000;        // Abacus allows 30 requests per 10 s per visitor. The shelf asks 21
+  const AGAIN_MS = 30 * 60 * 1000;   // a reload in the same tab within this time is the same play
   const OFF = "bc-plays-off";
 
   const store = (s) => { try { return window[s]; } catch (e) { return null; } };
@@ -54,9 +63,8 @@
     try { session.removeItem("bc-plays:" + slug); } catch (e) {}
   }
 
-  // The count for one game, or null when it cannot be read. A game with no plays yet is 0
-  async function get(slug) {
-    if (!okKey(slug)) return null;
+  // The live count at Abacus, or null when it cannot be read. A key Abacus does not hold is 0
+  async function live(slug) {
     const c = cached(slug);
     if (c !== undefined) return c;
     try {
@@ -64,13 +72,38 @@
       if (r.status === 404) { remember(slug, 0); return 0; }
       if (!r.ok) return null;
       const n = Number((await r.json()).value);
-      if (!Number.isFinite(n) || n < 0) return null;
+      if (!Number.isInteger(n) || n < 0) return null;
       remember(slug, n);
       return n;
     } catch (e) { return null; }
   }
 
-  // Adds one play. keepalive lets the request finish while the browser opens the game
+  // The saved counts from the daily backup, read once per page: { repo: { base, last } }
+  let savedOnce = null;
+  function saved() {
+    if (!savedOnce) {
+      savedOnce = fetch(SAVED, { credentials: "omit", cache: "no-cache" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => (j && typeof j.games === "object" && j.games) || {})
+        .catch(() => ({}));
+    }
+    return savedOnce;
+  }
+  const whole = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
+
+  // The total plays for one game, or null when neither count can be read.
+  // base holds every count Abacus lost before the last backup. last is the live count that backup saw.
+  // A live count below last means Abacus lost the key since then, so last is added back.
+  async function get(slug) {
+    if (!okKey(slug)) return null;
+    const [n, all] = await Promise.all([live(slug), saved()]);
+    const s = all[slug];
+    const base = whole(s && s.base), last = whole(s && s.last);
+    if (n === null) return s ? base + last : null;
+    return n >= last ? base + n : base + last + n;
+  }
+
+  // Adds one play. keepalive lets the request finish even if the page closes
   function hit(slug) {
     if (!okKey(slug) || skip()) return;
     forget(slug);
@@ -98,16 +131,8 @@
     });
   }
 
-  // A game page: count taps on Play in your browser, show the total under the version line
-  function gamePage() {
-    const slug = location.pathname.split("/").filter(Boolean)[0];
-    if (!okKey(slug)) return;
-    const play = [...document.querySelectorAll("a")].find((a) => a.textContent.trim() === "Play in your browser");
-    if (!play) return;
-    const tap = (ev) => { if (ev.type === "click" || ev.button === 1) hit(slug); };
-    play.addEventListener("click", tap);
-    play.addEventListener("auxclick", tap);
-
+  // A game page: the total under the version line. The play itself is counted on the play page
+  function gamePage(slug, play) {
     const cta = play.closest(".cta") || play.parentElement;
     const anchor = cta && cta.nextElementSibling && cta.nextElementSibling.matches("p.note") ? cta.nextElementSibling : cta;
     const show = async () => {
@@ -126,7 +151,27 @@
     window.addEventListener("pageshow", (e) => { if (e.persisted) { forget(slug); show(); } });
   }
 
-  const start = () => (document.querySelector(".card[data-repo]") ? shelf() : gamePage());
+  // A play page (play/, or 3d/ for Keeper of the Hollow): one play per opening
+  function playPage(slug) {
+    if (skip()) return;
+    const k = "bc-played:" + slug;
+    try {
+      const t = Number(session.getItem(k));
+      if (t && Date.now() - t < AGAIN_MS) return;
+      session.setItem(k, String(Date.now()));
+    } catch (e) {}
+    hit(slug);
+  }
+
+  function start() {
+    if (document.querySelector(".card[data-repo]")) return shelf();
+    const parts = location.pathname.split("/").filter(Boolean);
+    const slug = parts[0];
+    if (!okKey(slug)) return;
+    const play = [...document.querySelectorAll("a")].find((a) => a.textContent.trim() === "Play in your browser");
+    if (play) return gamePage(slug, play);
+    if (parts.length >= 2) playPage(slug);
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
