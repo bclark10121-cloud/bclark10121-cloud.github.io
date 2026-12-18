@@ -1,7 +1,7 @@
 {
  "note": "Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus count, or base + last + live when Abacus lost the count since this backup. Never edit by hand.",
  "games": {
-  "make-room": {"base": 0, "last": 0},
+  "make-room": {"base": 0, "last": 2},
   "gone-diving": {"base": 0, "last": 0},
   "pebble-rain": {"base": 0, "last": 0},
   "boost-yard": {"base": 0, "last": 0},
@@ -13,7 +13,7 @@
   "the-scenic-route": {"base": 0, "last": 0},
   "pocket-horde": {"base": 0, "last": 3},
   "sinkhole-story": {"base": 0, "last": 0},
-  "grave-odds": {"base": 0, "last": 11},
+  "grave-odds": {"base": 0, "last": 12},
   "bastion-road": {"base": 0, "last": 0},
   "marble-rush": {"base": 0, "last": 3},
   "updraft-aces": {"base": 0, "last": 0},
