@@ -1,6 +1,7 @@
 {
  "note": "Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus count, or base + last + live when Abacus lost the count since this backup. Never edit by hand.",
  "games": {
+  "many-at-once": {"base": 0, "last": 1},
   "make-room": {"base": 0, "last": 2},
   "gone-diving": {"base": 0, "last": 0},
   "pebble-rain": {"base": 0, "last": 0},
@@ -19,7 +20,7 @@
   "updraft-aces": {"base": 0, "last": 0},
   "brickhop": {"base": 0, "last": 0},
   "tiny-tailwind": {"base": 0, "last": 0},
-  "home-by-dusk": {"base": 0, "last": 0},
+  "home-by-dusk": {"base": 0, "last": 1},
   "tiny-titans-football": {"base": 0, "last": 0},
   "lo-fi-league": {"base": 0, "last": 1},
   "pixel-hollow": {"base": 0, "last": 0},
