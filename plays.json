@@ -1,8 +1,9 @@
 {
  "note": "Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus count, or base + last + live when Abacus lost the count since this backup. Never edit by hand.",
  "games": {
+  "one-good-roar": {"base": 0, "last": 0},
   "fastest-of-the-fair": {"base": 0, "last": 2},
-  "many-at-once": {"base": 0, "last": 2},
+  "many-at-once": {"base": 0, "last": 3},
   "make-room": {"base": 0, "last": 4},
   "gone-diving": {"base": 0, "last": 1},
   "pebble-rain": {"base": 0, "last": 1},
