@@ -14,6 +14,10 @@
    - A daily GitHub job (.github/workflows/plays-backup.yml) saves every count into
      /plays.json. The total shown is the saved count plus the live one, so a count Abacus
      loses comes back, and the saved total shows while Abacus is down.
+   BC, 2026-12-28: a total never drops. Abacus refuses more than 30 requests in 10 seconds
+   from one connection, and the shelf alone asks one per game. A refused read or play now
+   waits and tries again. Until it works the page shows the last total this browser saw, never
+   the older saved one in its place.
 
    No play is counted:
    - on a ?test page (G7.8) or in an automated browser,
@@ -25,7 +29,8 @@
   const API = "https://abacus.jasoncameron.dev";
   const NS = "bc-game-shelf";
   const SAVED = "/plays.json";
-  const CACHE_MS = 60 * 1000;        // Abacus allows 30 requests per 10 s per visitor. The shelf asks 21
+  const CACHE_MS = 60 * 1000;        // Abacus allows 30 requests per 10 s per connection. The shelf asks one per game
+  const RETRIES = 3;                 // tries after the first, each past the end of Abacus's 10 s window
   const AGAIN_MS = 30 * 60 * 1000;   // a reload in the same tab within this time is the same play
   const OFF = "bc-plays-off";
 
@@ -63,8 +68,30 @@
     try { session.removeItem("bc-plays:" + slug); } catch (e) {}
   }
 
-  // The live count at Abacus, or null when it cannot be read. A key Abacus does not hold is 0
+  // The last total this browser showed for a game, or null
+  function seen(slug) {
+    try {
+      const v = JSON.parse(local.getItem("bc-total:" + slug));
+      return Number.isInteger(v) && v >= 0 ? v : null;
+    } catch (e) { return null; }
+  }
+  function see(slug, v) {
+    try { local.setItem("bc-total:" + slug, String(v)); } catch (e) {}
+  }
+
+  const pause = () => new Promise((ok) => setTimeout(ok, 10500 + Math.random() * 3000));
+
+  // The live count at Abacus, or null when it still cannot be read after a few tries
   async function live(slug) {
+    for (let i = 0; ; i++) {
+      const n = await ask(slug);
+      if (n !== null || i >= RETRIES) return n;
+      await pause();
+    }
+  }
+
+  // One read of the live count, or null when it fails. A key Abacus does not hold is 0
+  async function ask(slug) {
     const c = cached(slug);
     if (c !== undefined) return c;
     try {
@@ -84,8 +111,8 @@
     if (!savedOnce) {
       savedOnce = fetch(SAVED, { credentials: "omit", cache: "no-cache" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((j) => (j && typeof j.games === "object" && j.games) || {})
-        .catch(() => ({}));
+        .then((j) => (j && typeof j.games === "object" && j.games) || null)
+        .catch(() => null);
     }
     return savedOnce;
   }
@@ -97,18 +124,29 @@
   async function get(slug) {
     if (!okKey(slug)) return null;
     const [n, all] = await Promise.all([live(slug), saved()]);
-    const s = all[slug];
+    const s = all && all[slug];
     const base = whole(s && s.base), last = whole(s && s.last);
-    if (n === null) return s ? base + last : null;
-    return n >= last ? base + n : base + last + n;
+    // One of the two could not be read: the highest total known, so the number never drops
+    if (n === null || !all) {
+      const known = [seen(slug), s ? base + last : null, n].filter((v) => v !== null);
+      return known.length ? Math.max(...known) : null;
+    }
+    const total = n >= last ? base + n : base + last + n;
+    see(slug, total);
+    return total;
   }
 
-  // Adds one play. keepalive lets the request finish even if the page closes
-  function hit(slug) {
+  // Adds one play. keepalive lets the request finish even if the page closes. Only a refusal (429)
+  // is sent again: Abacus did not count it. Any other failure may have counted, so it is left alone
+  async function hit(slug) {
     if (!okKey(slug) || skip()) return;
     forget(slug);
     try {
-      fetch(`${API}/hit/${NS}/${slug}`, { credentials: "omit", cache: "no-store", keepalive: true }).catch(() => {});
+      for (let i = 0; i <= RETRIES; i++) {
+        const r = await fetch(`${API}/hit/${NS}/${slug}`, { credentials: "omit", cache: "no-store", keepalive: true });
+        if (r.status !== 429) return;
+        await pause();
+      }
     } catch (e) {}
   }
 
@@ -119,15 +157,19 @@
     document.querySelectorAll(".card[data-repo]").forEach(async (card) => {
       const meta = card.querySelector(".meta");
       if (!meta) return;
-      const n = await get(card.dataset.repo);
-      if (n === null) return;
-      let span = meta.querySelector(".plays");
-      if (!span) {
-        span = document.createElement("span");
-        span.className = "plays";
-        meta.append(" ", span);
-      }
-      span.textContent = "· " + fmt(n);
+      const slug = card.dataset.repo;
+      const put = (n) => {
+        if (n === null) return;
+        let span = meta.querySelector(".plays");
+        if (!span) {
+          span = document.createElement("span");
+          span.className = "plays";
+          meta.append(" ", span);
+        }
+        span.textContent = "· " + fmt(n);
+      };
+      put(seen(slug));
+      put(await get(slug));
     });
   }
 
@@ -135,8 +177,7 @@
   function gamePage(slug, play) {
     const cta = play.closest(".cta") || play.parentElement;
     const anchor = cta && cta.nextElementSibling && cta.nextElementSibling.matches("p.note") ? cta.nextElementSibling : cta;
-    const show = async () => {
-      const n = await get(slug);
+    const put = (n) => {
       if (n === null || !anchor) return;
       let p = document.querySelector("p.plays");
       if (!p) {
@@ -146,6 +187,7 @@
       }
       p.textContent = "Played " + n.toLocaleString("en-US") + (n === 1 ? " time" : " times") + " in the browser so far.";
     };
+    const show = async () => { put(seen(slug)); put(await get(slug)); };
     show();
     // Back from the game: read the count again so the new play shows
     window.addEventListener("pageshow", (e) => { if (e.persisted) { forget(slug); show(); } });
