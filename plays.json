@@ -1,10 +1,10 @@
 {
  "note": "Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus count, or base + last + live when Abacus lost the count since this backup. Never edit by hand.",
  "games": {
-  "meet-me-at-the-fountain": {"base": 1, "last": 13},
+  "meet-me-at-the-fountain": {"base": 1, "last": 23},
   "fastest-of-the-fair": {"base": 0, "last": 3},
   "many-at-once": {"base": 0, "last": 4},
-  "make-room": {"base": 0, "last": 5},
+  "make-room": {"base": 0, "last": 6},
   "gone-diving": {"base": 0, "last": 2},
   "pebble-rain": {"base": 0, "last": 2},
   "boost-yard": {"base": 0, "last": 2},
@@ -25,7 +25,7 @@
   "home-by-dusk": {"base": 0, "last": 2},
   "tiny-titans-football": {"base": 0, "last": 2},
   "lo-fi-league": {"base": 0, "last": 2},
-  "pixel-hollow": {"base": 0, "last": 1},
+  "pixel-hollow": {"base": 0, "last": 3},
   "by-lanterns-glow": {"base": 0, "last": 1},
   "paid-in-kind": {"base": 0, "last": 0}
  },
