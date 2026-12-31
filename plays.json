@@ -1,7 +1,7 @@
 {
  "note": "Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus count, or base + last + live when Abacus lost the count since this backup. Never edit by hand.",
  "games": {
-  "meet-me-at-the-fountain": {"base": 1, "last": 28},
+  "meet-me-at-the-fountain": {"base": 1, "last": 29},
   "fastest-of-the-fair": {"base": 0, "last": 7},
   "many-at-once": {"base": 0, "last": 5},
   "make-room": {"base": 0, "last": 6},
@@ -9,7 +9,8 @@
   "pebble-rain": {"base": 0, "last": 2},
   "boost-yard": {"base": 0, "last": 3},
   "sundown-row": {"base": 0, "last": 3},
-  "split-level": {"base": 0, "last": 6},
+  "walk-dont-run": {"base": 0, "last": 0},
+  "split-level": {"base": 0, "last": 8},
   "sunset-static": {"base": 0, "last": 5},
   "keeper-of-the-hollow": {"base": 0, "last": 7},
   "saffron-drift": {"base": 0, "last": 2},
