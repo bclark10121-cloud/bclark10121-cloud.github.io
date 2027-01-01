@@ -7,7 +7,7 @@ Run from the root of The Game Shelf. The GitHub job .github/workflows/plays-back
 For every card on the Shelf (its data-repo) it reads the live count at Abacus and saves it in plays.json:
     "games": { "<repo>": { "base": <plays Abacus lost before>, "last": <the live count this run saw> } }
 A live count below "last" means Abacus lost the key, so "last" moves into "base" and nothing is lost.
-plays.js shows base + live (or base + last + live when the key was lost after this run).
+plays.js shows base + live (or base + last while the live count reads lower than last).
 A count that cannot be read keeps its saved numbers.
 
 It also opens each game page, follows Play in your browser and checks the play page loads /plays.js.
@@ -22,7 +22,7 @@ NS = "bc-game-shelf"
 SITE = "https://bclark10121-cloud.github.io/"
 UA = {"User-Agent": "game-shelf-plays-backup"}
 NOTE = ("Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus "
-        "count, or base + last + live when Abacus lost the count since this backup. Never edit by hand.")
+        "count, or base + last while the live count reads lower than last. Never edit by hand.")
 
 
 def fetch(url, tries=3):

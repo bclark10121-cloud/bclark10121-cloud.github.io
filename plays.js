@@ -12,12 +12,15 @@
      with no account. Namespace bc-game-shelf, one key per game repo. A play sends the
      game's repo name and nothing else: no name, no account, no cookie and no player ID.
    - A daily GitHub job (.github/workflows/plays-backup.yml) saves every count into
-     /plays.json. The total shown is the saved count plus the live one, so a count Abacus
-     loses comes back, and the saved total shows while Abacus is down.
+     /plays.json. The total shown is the plays the job saved from lost counts plus the live
+     count, and the saved total shows while Abacus is down.
    BC, 2026-12-28: a total never drops. Abacus refuses more than 30 requests in 10 seconds
    from one connection, and the shelf alone asks one per game. A refused read or play now
    waits and tries again. Until it works the page shows the last total this browser saw, never
    the older saved one in its place.
+   BC, 2027-01-01: a low read never adds plays. A live count under the backup's used to have the
+   backup added on top, so one bad read showed 43 plays for a game with 30. Now the page shows the
+   saved total, and only the daily job decides that Abacus lost a count.
 
    No play is counted:
    - on a ?test page (G7.8) or in an automated browser,
@@ -68,15 +71,17 @@
     try { session.removeItem("bc-plays:" + slug); } catch (e) {}
   }
 
-  // The last total this browser showed for a game, or null
+  // The last total this browser showed for a game, or null. The key was bc-total: until 2027-01-01.
+  // Those totals may hold plays counted twice, so they are dropped
   function seen(slug) {
     try {
-      const v = JSON.parse(local.getItem("bc-total:" + slug));
+      local.removeItem("bc-total:" + slug);
+      const v = JSON.parse(local.getItem("bc-total2:" + slug));
       return Number.isInteger(v) && v >= 0 ? v : null;
     } catch (e) { return null; }
   }
   function see(slug, v) {
-    try { local.setItem("bc-total:" + slug, String(v)); } catch (e) {}
+    try { local.setItem("bc-total2:" + slug, String(v)); } catch (e) {}
   }
 
   const pause = () => new Promise((ok) => setTimeout(ok, 10500 + Math.random() * 3000));
@@ -120,7 +125,8 @@
 
   // The total plays for one game, or null when neither count can be read.
   // base holds every count Abacus lost before the last backup. last is the live count that backup saw.
-  // A live count below last means Abacus lost the key since then, so last is added back.
+  // A live count below last is a bad read or a count Abacus lost since then. Either way the saved total
+  // shows. If it was lost, the next backup moves last into base and new plays show again.
   async function get(slug) {
     if (!okKey(slug)) return null;
     const [n, all] = await Promise.all([live(slug), saved()]);
@@ -131,7 +137,7 @@
       const known = [seen(slug), s ? base + last : null, n].filter((v) => v !== null);
       return known.length ? Math.max(...known) : null;
     }
-    const total = n >= last ? base + n : base + last + n;
+    const total = base + Math.max(n, last);
     see(slug, total);
     return total;
   }
