@@ -7,6 +7,10 @@ Run from the root of The Game Shelf. The GitHub job .github/workflows/plays-back
 For every card on the Shelf (its data-repo) it reads the live count at Abacus and saves it in plays.json:
     "games": { "<repo>": { "base": <plays Abacus lost before>, "last": <the live count this run saw> } }
 A live count below "last" means Abacus lost the key, so "last" moves into "base" and nothing is lost.
+One low read is not enough (BC, 2027-01-01): a bad read would count old plays twice for good. The job reads a
+low count again RECHECKS times, RECHECK_WAIT seconds apart. One read back at "last" or higher means the low one
+was bad. A recheck that cannot be read, or a count that is still moving down, keeps the saved numbers until the
+next run. Only a count that stays low every time counts as lost.
 plays.js shows base + live (or base + last while the live count reads lower than last).
 A count that cannot be read keeps its saved numbers.
 
@@ -20,6 +24,8 @@ import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 API = "https://abacus.jasoncameron.dev"
 NS = "bc-game-shelf"
 SITE = "https://bclark10121-cloud.github.io/"
+RECHECKS = 4
+RECHECK_WAIT = 180   # seconds. Only a run with a low count waits
 UA = {"User-Agent": "game-shelf-plays-backup"}
 NOTE = ("Saved play counts, written every day by .github/plays_backup.py. plays.js shows base + the live Abacus "
         "count, or base + last while the live count reads lower than last. Never edit by hand.")
@@ -51,6 +57,26 @@ def live(repo):
     return v if isinstance(v, int) and v >= 0 else None
 
 
+def recheck(low):
+    """Reads each low count again. low is {repo: (count, last)}. Returns {repo: count to trust, or None to keep the saved one}."""
+    reads = {r: [v] for r, (v, _) in low.items()}
+    out = {}
+    for i in range(RECHECKS):
+        todo = [r for r in low if r not in out]
+        if not todo: break
+        print("note  low count for %s: check %d of %d in %d seconds" % (", ".join(todo), i + 1, RECHECKS, RECHECK_WAIT), flush=True)
+        time.sleep(RECHECK_WAIT)
+        for r in todo:
+            v = live(r)
+            if v is None or v < reads[r][-1]: out[r] = None      # no answer or still dropping: not sure, so change nothing
+            elif v >= low[r][1]: out[r] = v                      # back to normal: the low read was bad
+            else: reads[r].append(v)
+            time.sleep(0.5)
+    for r in low:
+        if r not in out: out[r] = reads[r][-1]
+    return out
+
+
 def tagged(repo):
     """True when the game's play page loads /plays.js, False when it does not, None when a page cannot be read."""
     page = SITE + repo + "/"
@@ -70,10 +96,18 @@ def main(argv):
     if not repos: print("PLAYS FAIL: no cards with a data-repo in index.html"); return 1
     old = json.load(open("plays.json", encoding="utf-8")) if os.path.isfile("plays.json") else {}
     games = {k: dict(v) for k, v in (old.get("games") or {}).items()}
+    counts, low = {}, {}
     for repo in repos:
-        v = live(repo)
-        g = games.setdefault(repo, {"base": 0, "last": 0})
-        if v is None:
+        v = counts[repo] = live(repo)
+        last = games.setdefault(repo, {"base": 0, "last": 0})["last"]
+        if v is not None and v < last: low[repo] = (v, last)
+        time.sleep(0.5)   # Abacus allows 30 requests per 10 s
+    counts.update(recheck(low))
+    for repo in repos:
+        v, g = counts[repo], games[repo]
+        if v is None and repo in low:
+            print("note  %s: a low count of %d that the checks could not settle, the saved %d stays" % (repo, low[repo][0], g["base"] + g["last"]))
+        elif v is None:
             print("note  %s: Abacus did not answer, the saved %d stays" % (repo, g["base"] + g["last"]))
         elif v >= g["last"]:
             g["last"] = v
@@ -81,7 +115,6 @@ def main(argv):
         else:
             print("ok    %s: Abacus lost %d plays, kept them: %d" % (repo, g["last"], g["base"] + g["last"] + v))
             g["base"] += g["last"]; g["last"] = v
-        time.sleep(0.5)   # Abacus allows 30 requests per 10 s
     missing, unread = [], []
     for repo in repos:
         t = tagged(repo)
